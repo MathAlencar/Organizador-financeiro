@@ -1,0 +1,62 @@
+export const PEOPLE_PRESETS = [
+  { name: "Matheus", is_self: true, color: "#1f6b4a", sort_order: 0 },
+  { name: "Mãe", is_self: false, color: "#c47b4a", sort_order: 1 },
+  { name: "Irmã", is_self: false, color: "#3d6b8a", sort_order: 2 },
+  { name: "Felype", is_self: false, color: "#7a5ea7", sort_order: 3 },
+  { name: "Amigos", is_self: false, color: "#a33b3b", sort_order: 4 },
+];
+
+export const METHOD_PRESETS = [
+  { name: "Crédito", sort_order: 0 },
+  { name: "Dinheiro", sort_order: 1 },
+  { name: "Pix", sort_order: 2 },
+];
+
+export const CATEGORY_PRESETS = [
+  { name: "Mercado", group_name: "Alimentação", color: "#2f7d4a", sort_order: 10 },
+  { name: "iFood", group_name: "Alimentação", color: "#3f9d55", sort_order: 11 },
+  { name: "Comida", group_name: "Alimentação", color: "#67a35a", sort_order: 12 },
+  { name: "Bebida", group_name: "Alimentação", color: "#8c6b2f", sort_order: 13 },
+  { name: "Uber", group_name: "Transporte", color: "#2458a6", sort_order: 20 },
+  { name: "Ônibus", group_name: "Transporte", color: "#3d7ec4", sort_order: 21 },
+  { name: "Combustível", group_name: "Transporte", color: "#1d3f73", sort_order: 22 },
+  { name: "Spotify", group_name: "Assinaturas", color: "#1db954", sort_order: 30 },
+  { name: "Google", group_name: "Assinaturas", color: "#5f7d95", sort_order: 31 },
+  { name: "Apple", group_name: "Assinaturas", color: "#444444", sort_order: 32 },
+  { name: "Netflix", group_name: "Assinaturas", color: "#b20710", sort_order: 33 },
+  { name: "Assinaturas", group_name: "Assinaturas", color: "#6d5bd0", sort_order: 34 },
+  { name: "Claro", group_name: "Contas", color: "#e10600", sort_order: 40 },
+  { name: "Academia", group_name: "Contas", color: "#0f766e", sort_order: 41 },
+  { name: "Casa", group_name: "Contas", color: "#7c8ea3", sort_order: 42 },
+  { name: "Cabelo", group_name: "Pessoal", color: "#b4537a", sort_order: 50 },
+  { name: "Roupas", group_name: "Pessoal", color: "#9a3412", sort_order: 51 },
+  { name: "Farmácia", group_name: "Pessoal", color: "#0e7490", sort_order: 52 },
+  { name: "Celular", group_name: "Pessoal", color: "#475569", sort_order: 53 },
+  { name: "Faculdade", group_name: "Estudo", color: "#1e3a8a", sort_order: 60 },
+  { name: "CNPJ MEI", group_name: "Trabalho", color: "#365314", sort_order: 70 },
+  { name: "Trabalho", group_name: "Trabalho", color: "#4d7c0f", sort_order: 71 },
+  { name: "Tecnologia", group_name: "Trabalho", color: "#0369a1", sort_order: 72 },
+  { name: "Festa", group_name: "Lazer", color: "#be185d", sort_order: 80 },
+  { name: "Lazer", group_name: "Lazer", color: "#c2410c", sort_order: 81 },
+  { name: "Viagem", group_name: "Viagem", color: "#9a3412", sort_order: 90 },
+  { name: "Compras", group_name: "Outros", color: "#7c3aed", sort_order: 100 },
+  { name: "Tarifas", group_name: "Outros", color: "#78716c", sort_order: 101 },
+  { name: "Sertanezina", group_name: "Outros", color: "#a16207", sort_order: 102 },
+  { name: "Reserva", group_name: "Outros", color: "#115e59", sort_order: 103 },
+  { name: "Não classificado", group_name: "Outros", color: "#8a8175", sort_order: 104 },
+  { name: "Salário", group_name: "Entradas", color: "#1f6b4a", sort_order: 110 },
+  { name: "Bonificação", group_name: "Entradas", color: "#3f8f63", sort_order: 111 },
+  { name: "Projetos", group_name: "Entradas", color: "#0f766e", sort_order: 112 },
+  { name: "Vendas", group_name: "Entradas", color: "#166534", sort_order: 113 },
+];
+
+export const RECURRING_PRESETS = [
+  { description: "Sertanezina", amount: 70, kind: "expense" as const, category: "Sertanezina", person: "Matheus", method: "Dinheiro", day_of_month: 5 },
+  { description: "Claro", amount: 41.16, kind: "expense" as const, category: "Claro", person: "Matheus", method: "Dinheiro", day_of_month: 10 },
+  { description: "CNPJ MEI", amount: 97.13, kind: "expense" as const, category: "CNPJ MEI", person: "Matheus", method: "Dinheiro", day_of_month: 20 },
+  { description: "Google", amount: 4.5, kind: "expense" as const, category: "Google", person: "Matheus", method: "Dinheiro", day_of_month: 8 },
+  { description: "Spotify", amount: 12.9, kind: "expense" as const, category: "Spotify", person: "Matheus", method: "Dinheiro", day_of_month: 8 },
+  { description: "Academia", amount: 99.99, kind: "expense" as const, category: "Academia", person: "Matheus", method: "Dinheiro", day_of_month: 5 },
+  { description: "Apple", amount: 5.9, kind: "expense" as const, category: "Apple", person: "Matheus", method: "Dinheiro", day_of_month: 8 },
+  { description: "Reserva", amount: 500, kind: "expense" as const, category: "Reserva", person: "Matheus", method: "Dinheiro", day_of_month: 1 },
+];
