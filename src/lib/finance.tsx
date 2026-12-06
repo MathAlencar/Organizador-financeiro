@@ -5,6 +5,7 @@ import { cycleBounds, dateInCycle } from "./cycle";
 import { asNumber } from "./money";
 import { supabase } from "./supabase";
 import type { BankDraft } from "./banks/csv";
+import type { NubankFix } from "./banks/nubank";
 import type { Category, Method, Person, Recurring, Status, Tx, TxInput, Vault, VaultDeposit } from "./types";
 
 type DbError = { message: string; code?: string } | null;
@@ -61,7 +62,7 @@ type FinanceValue = {
   deleteTransaction: (id: string) => Promise<string | null>;
   setStatus: (id: string, status: Status) => Promise<void>;
   setReimbursed: (tx: Tx, reimbursed: boolean) => Promise<void>;
-  importBankDrafts: (drafts: BankDraft[]) => Promise<string | null>;
+  importBankDrafts: (drafts: BankDraft[], fix: NubankFix) => Promise<string | null>;
   setCategory: (id: string, categoryId: string | null) => Promise<void>;
   savePerson: (input: { id?: string; name: string; color: string }) => Promise<string | null>;
   deletePerson: (id: string) => Promise<string | null>;
@@ -242,8 +243,22 @@ export function FinanceProvider({ session, children }: { session: Session; child
     }
   }, [reload, userId]);
 
-  const importBankDrafts = useCallback(async (drafts: BankDraft[]) => {
-    if (drafts.length === 0) return null;
+  const importBankDrafts = useCallback(async (drafts: BankDraft[], fix: NubankFix) => {
+    for (const update of fix.updates) {
+      const patch: { description: string; category_id?: string | null; person_id?: string | null } = { description: update.description };
+      if ("categoryId" in update) patch.category_id = update.categoryId;
+      if ("personId" in update) patch.person_id = update.personId;
+      const { error: updateError } = await supabase.from("fin_transactions").update(patch).eq("id", update.id).eq("user_id", userId);
+      if (updateError) return human(updateError);
+    }
+    if (fix.deleteIds.length > 0) {
+      const { error: deleteError } = await supabase.from("fin_transactions").delete().in("id", fix.deleteIds).eq("user_id", userId);
+      if (deleteError) return human(deleteError);
+    }
+    if (drafts.length === 0) {
+      if (fix.updates.length > 0 || fix.deleteIds.length > 0) await reload();
+      return null;
+    }
     const credit = methods.find((method) => method.name === "Crédito") ?? methods[0];
     const payload = drafts.map((draft) => ({
       user_id: userId,

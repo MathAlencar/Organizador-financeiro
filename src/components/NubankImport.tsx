@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { matchNewRows, normalizeTitle, type BankDraft } from "../lib/banks/csv";
-import { parseNubankCsv } from "../lib/banks/nubank";
+import { matchNewRows, type BankDraft } from "../lib/banks/csv";
+import { alignNubankTitles, collapseNubankAliases, nubankChargeKey, parseNubankCsv, type NubankFix, type NubankStored } from "../lib/banks/nubank";
 import { useFinance } from "../lib/finance";
 import { formatDate, formatMoney } from "../lib/money";
 import { KIND_LABEL } from "../lib/types";
@@ -16,6 +16,7 @@ export function NubankImport({ open, onClose, onDone }: Props) {
   const [drafts, setDrafts] = useState<BankDraft[]>([]);
   const [kept, setKept] = useState(0);
   const [total, setTotal] = useState(0);
+  const [fix, setFix] = useState<NubankFix>({ deleteIds: [], updates: [] });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
@@ -26,6 +27,7 @@ export function NubankImport({ open, onClose, onDone }: Props) {
     setDrafts([]);
     setKept(0);
     setTotal(0);
+    setFix({ deleteIds: [], updates: [] });
     setError(null);
     setFileName("");
     setBusy(false);
@@ -53,17 +55,52 @@ export function NubankImport({ open, onClose, onDone }: Props) {
       setError(caught instanceof Error ? caught.message : "Não foi possível ler o arquivo.");
       return;
     }
-    const existing = finance.transactions.flatMap((tx) => (tx.external_key ? [tx.external_key] : []));
-    const result = matchNewRows(parsed, existing);
+    const stored: NubankStored[] = finance.transactions
+      .filter((tx) => tx.source === "nubank")
+      .map((tx) => ({
+        id: tx.id,
+        occurredOn: tx.occurred_on.slice(0, 10),
+        description: tx.description,
+        amount: tx.amount,
+        categoryId: tx.category_id,
+        personId: tx.person_id,
+      }));
+    const collapsed = collapseNubankAliases(stored);
+    const removed = new Set(collapsed.deleteIds);
+    const renamed = new Map(collapsed.updates.map((update) => [update.id, update.description]));
+    const remaining = stored
+      .filter((row) => !removed.has(row.id))
+      .map((row) => ({ ...row, description: renamed.get(row.id) ?? row.description }));
+    const aligned = alignNubankTitles(remaining, parsed);
+    const updates = new Map(collapsed.updates.map((update) => [update.id, update]));
+    for (const update of aligned) {
+      const previous = updates.get(update.id);
+      const source = remaining.find((row) => row.id === update.id);
+      updates.set(update.id, {
+        id: update.id,
+        description: update.description,
+        categoryId: previous && "categoryId" in previous ? previous.categoryId : source?.categoryId,
+        personId: previous && "personId" in previous ? previous.personId : source?.personId,
+      });
+    }
+    const nextFix: NubankFix = { deleteIds: collapsed.deleteIds, updates: [...updates.values()] };
+    const chargeKeys = remaining.map((row) => nubankChargeKey(row.occurredOn, row.description, row.amount));
+    const remembered = finance.transactions.flatMap((tx) => {
+      if (!tx.external_key) return [];
+      const bare = tx.external_key.replace(/#\d+$/, "");
+      const current = nubankChargeKey(tx.occurred_on, tx.description, tx.amount);
+      return bare === current ? [] : [bare];
+    });
+    const result = matchNewRows(parsed, [...chargeKeys, ...remembered]);
+    setFix(nextFix);
     setKept(result.kept);
     setTotal(parsed.length);
     setDrafts(result.fresh.map((row) => {
-      const previous = finance.transactions.find((tx) =>
-        normalizeTitle(tx.description) === normalizeTitle(row.description) && tx.category_id);
+      const previous = stored.find((tx) => nubankChargeKey(tx.occurredOn, tx.description, tx.amount) === row.chargeKey && tx.categoryId);
       return {
         ...row,
-        categoryId: previous?.category_id ?? "",
-        personId: previous?.person_id ?? selfId,
+        categoryId: previous?.categoryId ?? "",
+        personId: previous?.personId ?? selfId,
       };
     }));
   }
@@ -75,7 +112,7 @@ export function NubankImport({ open, onClose, onDone }: Props) {
   async function save() {
     setBusy(true);
     setError(null);
-    const message = await finance.importBankDrafts(drafts);
+    const message = await finance.importBankDrafts(drafts, fix);
     setBusy(false);
     if (message) {
       setError(message);
@@ -83,9 +120,10 @@ export function NubankImport({ open, onClose, onDone }: Props) {
     }
     const focusDate = drafts[0]?.occurredOn ?? null;
     const missing = drafts.filter((draft) => draft.kind === "expense" && !draft.categoryId).length;
+    const unified = fix.deleteIds.length;
     const summary = drafts.length === 0
-      ? `Nada novo. ${kept} linhas já existiam e continuam como você categorizou.`
-      : `${drafts.length} linhas novas. ${kept} já existiam e não foram alteradas.${missing ? ` ${missing} ainda sem categoria.` : ""}`;
+      ? `Nada novo. ${kept} linhas já existiam e continuam como você categorizou.${unified ? ` ${unified} nomes antigos do Nubank foram unidos.` : ""}`
+      : `${drafts.length} linhas novas. ${kept} já existiam e não foram alteradas.${unified ? ` ${unified} nomes antigos foram unidos.` : ""}${missing ? ` ${missing} ainda sem categoria.` : ""}`;
     onDone(summary, drafts.length ? focusDate : null);
   }
 
@@ -97,7 +135,7 @@ export function NubankImport({ open, onClose, onDone }: Props) {
           <button type="button" className="ghost" onClick={onClose}>Fechar</button>
         </header>
         <p className="logic-note">
-          A chave de cada linha é nome + data + valor. Se o mesmo lançamento já entrou, a categoria fica como está.
+          A mesma cobrança não entra de novo. O Nubank às vezes troca o nome do IOF e do estorno; isso continua sendo a linha que você já categorizou.
           Duas compras iguais no mesmo dia continuam sendo duas linhas.
         </p>
         <label className="file-pick">
@@ -112,7 +150,7 @@ export function NubankImport({ open, onClose, onDone }: Props) {
             }}
           />
         </label>
-        {fileName && <p className="hint">{fileName} · {total} linhas · {drafts.length} novas · {kept} já importadas</p>}
+        {fileName && <p className="hint">{fileName} · {total} linhas · {drafts.length} novas · {kept} já importadas{fix.deleteIds.length ? ` · ${fix.deleteIds.length} nomes antigos unidos` : ""}</p>}
         {error && <p className="error">{error}</p>}
         {drafts.length > 0 && (
           <div className="import-table">
@@ -145,14 +183,14 @@ export function NubankImport({ open, onClose, onDone }: Props) {
             className="primary"
             disabled={busy || total === 0}
             onClick={() => {
-              if (drafts.length === 0) {
+              if (drafts.length === 0 && fix.deleteIds.length === 0 && fix.updates.length === 0) {
                 onDone(`Nada novo. ${kept} linhas já existiam e continuam como você categorizou.`, null);
                 return;
               }
               void save();
             }}
           >
-            {busy ? "Importando…" : drafts.length ? `Importar ${drafts.length} novas` : "Nada novo"}
+            {busy ? "Importando…" : drafts.length ? `Importar ${drafts.length} novas` : fix.deleteIds.length || fix.updates.length ? "Atualizar nomes do Nubank" : "Nada novo"}
           </button>
         </footer>
       </section>
