@@ -11,6 +11,12 @@ import type { Kind, Tx } from "../lib/types";
 import { KIND_LABEL, statusLabel } from "../lib/types";
 
 type Filter = "all" | Kind | "open" | "uncategorized";
+type FixedFilter = "all" | "fixed" | "once";
+
+function signedAmount(tx: Tx) {
+  if (tx.kind === "refund" || tx.kind === "settlement") return -tx.amount;
+  return tx.amount;
+}
 
 function localISO(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -22,6 +28,8 @@ export function MonthPage() {
   const finance = useFinance();
   const { year, month, setPeriod } = usePeriod();
   const [filter, setFilter] = useState<Filter>("all");
+  const [fixedFilter, setFixedFilter] = useState<FixedFilter>("all");
+  const [methodId, setMethodId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Tx | null>(null);
@@ -66,6 +74,10 @@ export function MonthPage() {
       || (filter === "uncategorized" && tx.kind === "expense" && !tx.category_id)
       || tx.kind === filter;
     if (!matchesFilter) return false;
+    if (fixedFilter === "fixed" && !tx.recurring_id) return false;
+    if (fixedFilter === "once" && tx.recurring_id) return false;
+    if (methodId === "none" && tx.payment_method_id) return false;
+    if (methodId && methodId !== "none" && tx.payment_method_id !== methodId) return false;
     if (categoryId && tx.category_id !== categoryId) return false;
     if (!query.trim()) return true;
     const haystack = [
@@ -77,6 +89,8 @@ export function MonthPage() {
     ].join(" ").toLocaleLowerCase("pt-BR");
     return haystack.includes(query.trim().toLocaleLowerCase("pt-BR"));
   });
+  const visibleSum = visible.reduce((total, tx) => total + signedAmount(tx), 0);
+  const hasLooseMethod = monthRows.some((tx) => !tx.payment_method_id);
 
   const today = localISO();
   const defaultDate = inCycle(today, year, month, finance.closingDay) ? today : bounds.start;
@@ -191,6 +205,30 @@ export function MonthPage() {
                 <button key={key} type="button" className={filter === key ? "chip on" : "chip"} onClick={() => setFilter(key)}>{label}</button>
               ))}
             </div>
+            <div className="chips">
+              <span className="chip-label">Conta</span>
+              {([
+                ["all", "Todas"],
+                ["fixed", "Fixas"],
+                ["once", "Avulsas"],
+              ] as const).map(([key, label]) => (
+                <button key={key} type="button" className={fixedFilter === key ? "chip on" : "chip"} onClick={() => setFixedFilter(key)}>{label}</button>
+              ))}
+            </div>
+            <div className="chips">
+              <span className="chip-label">Forma</span>
+              <button type="button" className={methodId === "" ? "chip on" : "chip"} onClick={() => setMethodId("")}>Todas</button>
+              {finance.methods.map((method) => (
+                <button key={method.id} type="button" className={methodId === method.id ? "chip on" : "chip"} onClick={() => setMethodId(method.id)}>{method.name}</button>
+              ))}
+              {hasLooseMethod && (
+                <button type="button" className={methodId === "none" ? "chip on" : "chip"} onClick={() => setMethodId("none")}>Sem forma</button>
+              )}
+            </div>
+            <p className="filter-sum">
+              <span>{visible.length === 1 ? "1 lançamento" : `${visible.length} lançamentos`}</span>
+              <strong>Soma {formatMoney(visibleSum)}</strong>
+            </p>
           </div>
           {finance.loading && <p className="empty">Carregando lançamentos…</p>}
           {!finance.loading && visible.length === 0 && (
