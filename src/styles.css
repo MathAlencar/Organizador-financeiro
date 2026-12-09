@@ -332,10 +332,11 @@ i {
     border-right: 1px solid var(--line);
     padding: max(22px, env(safe-area-inset-top)) 18px 24px;
     box-shadow: var(--shadow);
-    transform: translateX(-105%);
+    transform: translateX(-100%);
+    visibility: hidden;
     transition: transform 0.22s ease;
   }
-  .menu-open .drawer { transform: translateX(0); }
+  .menu-open .drawer { transform: translateX(0); visibility: visible; }
   .drawer nav { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
   .drawer a { border-radius: 12px; padding: 12px 14px; font-size: 1.05rem; }
   .drawer a.active { background: var(--ink); color: #f7f3ea; }
@@ -364,19 +365,32 @@ i {
   .stat .value { font-size: 1.12rem; }
   .stat.emphasis { grid-column: 1 / -1; }
   .logic-note { line-height: 1.45; }
-  .filter-search, .category-filter { flex-basis: 100%; }
+  .filter-search, .category-filter { flex-basis: 100%; min-width: 0; }
+  .filters { align-items: stretch; gap: 8px; }
   .chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow: visible;
     width: 100%;
-    scrollbar-width: none;
-    padding-bottom: 2px;
+    gap: 8px;
+    padding: 4px 0 10px;
+    border-bottom: 1px solid var(--line);
   }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip, .chip-label { flex: 0 0 auto; }
-  .filter-sum { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .chip-label {
+    flex: 1 0 100%;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .chip { flex: 0 0 auto; padding: 8px 12px; }
+  .filter-sum {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-top: 4px;
+  }
   .filter-sum-value { align-items: flex-start; }
-  .filter-sum small { max-width: none; text-align: left; }
+  .filter-sum small { max-width: none; text-align: left; line-height: 1.35; }
+  .empty { line-height: 1.45; }
   .tx { align-items: flex-start; gap: 10px; }
   .tx-title, .tx-meta { overflow-wrap: anywhere; }
   .tx-meta { flex-wrap: wrap; line-height: 1.35; }

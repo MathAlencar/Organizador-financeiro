@@ -247,7 +247,7 @@ export function MonthPage() {
           {!finance.loading && visible.length === 0 && (
             <p className="empty">
               {monthRows.length === 0
-                ? "Nenhum lançamento neste recorte. Use Importar Nubank, Novo lançamento ou Lançar contas fixas."
+                ? "Nenhum lançamento neste mês. Use Importar Nubank ou Novo lançamento."
                 : "Nenhum lançamento com esse filtro."}
             </p>
           )}
