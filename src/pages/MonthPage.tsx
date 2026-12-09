@@ -12,11 +12,7 @@ import { KIND_LABEL, statusLabel } from "../lib/types";
 
 type Filter = "all" | Kind | "open" | "uncategorized";
 type FixedFilter = "all" | "fixed" | "once";
-
-function signedAmount(tx: Tx) {
-  if (tx.kind === "refund" || tx.kind === "settlement") return -tx.amount;
-  return tx.amount;
-}
+type OwnerFilter = "all" | "mine" | "other";
 
 function localISO(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -30,6 +26,7 @@ export function MonthPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [fixedFilter, setFixedFilter] = useState<FixedFilter>("all");
   const [methodId, setMethodId] = useState("");
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>("all");
   const [categoryId, setCategoryId] = useState("");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Tx | null>(null);
@@ -78,6 +75,9 @@ export function MonthPage() {
     if (fixedFilter === "once" && tx.recurring_id) return false;
     if (methodId === "none" && tx.payment_method_id) return false;
     if (methodId && methodId !== "none" && tx.payment_method_id !== methodId) return false;
+    const mine = peopleById.get(tx.person_id ?? "")?.is_self !== false;
+    if (ownerFilter === "mine" && !mine) return false;
+    if (ownerFilter === "other" && mine) return false;
     if (categoryId && tx.category_id !== categoryId) return false;
     if (!query.trim()) return true;
     const haystack = [
@@ -89,7 +89,7 @@ export function MonthPage() {
     ].join(" ").toLocaleLowerCase("pt-BR");
     return haystack.includes(query.trim().toLocaleLowerCase("pt-BR"));
   });
-  const visibleSum = visible.reduce((total, tx) => total + signedAmount(tx), 0);
+  const visibleSum = visible.reduce((total, tx) => total + (tx.kind === "expense" ? tx.amount : 0), 0);
   const hasLooseMethod = monthRows.some((tx) => !tx.payment_method_id);
 
   const today = localISO();
@@ -164,17 +164,17 @@ export function MonthPage() {
         <article className="stat">
           <span className="label">A receber</span>
           <strong className="value">{formatMoney(summary.receivable)}</strong>
-          <span className="hint">Gastos no nome de outra pessoa</span>
+          <span className="hint">Já desconta o que você devolve</span>
         </article>
         <article className={`stat emphasis ${summary.balance < 0 ? "bad" : ""}`}>
           <span className="label">Saldo</span>
           <strong className="value">{formatMoney(summary.balance)}</strong>
-          <span className="hint">Entradas menos os seus gastos</span>
+          <span className="hint">Salário menos os lançamentos, mais o que há para receber</span>
         </article>
       </div>
 
       <p className="logic-note">
-        Gasto de outra pessoa não reduz o saldo: fica em A receber até marcar como reembolsado.
+        O saldo tira todos os lançamentos, no crédito ou no dinheiro, e soma o que cada pessoa fica devendo. Se alguém pagou a mais, esse valor entra negativo.
         Pagamento de fatura não conta como gasto de novo. <Link to={`/ano?m=${monthParam(year, month)}`}>Ver o ano</Link>
       </p>
 
@@ -225,9 +225,22 @@ export function MonthPage() {
                 <button type="button" className={methodId === "none" ? "chip on" : "chip"} onClick={() => setMethodId("none")}>Sem forma</button>
               )}
             </div>
+            <div className="chips">
+              <span className="chip-label">De quem</span>
+              {([
+                ["all", "Todos"],
+                ["mine", "Meu"],
+                ["other", "Outra pessoa"],
+              ] as const).map(([key, label]) => (
+                <button key={key} type="button" className={ownerFilter === key ? "chip on" : "chip"} onClick={() => setOwnerFilter(key)}>{label}</button>
+              ))}
+            </div>
             <p className="filter-sum">
               <span>{visible.length === 1 ? "1 lançamento" : `${visible.length} lançamentos`}</span>
-              <strong>Soma {formatMoney(visibleSum)}</strong>
+              <span className="filter-sum-value">
+                <strong>Soma {formatMoney(visibleSum)}</strong>
+                <small>Só os gastos. Entradas ficam de fora.</small>
+              </span>
             </p>
           </div>
           {finance.loading && <p className="empty">Carregando lançamentos…</p>}
@@ -298,6 +311,7 @@ export function MonthPage() {
                 <span><i style={{ background: row.color }} />{row.name}</span>
                 <strong>{formatMoney(row.total)}</strong>
                 {!row.isSelf && row.receivable > 0 && <em>a receber {formatMoney(row.receivable)}</em>}
+                {!row.isSelf && row.receivable < 0 && <em>a devolver {formatMoney(-row.receivable)}</em>}
               </div>
             ))}
           </section>
